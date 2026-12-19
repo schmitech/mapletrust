@@ -1,0 +1,153 @@
+# MapleTrust Financial — disposable local demonstration environment.
+# All published ports bind to ${BIND_ADDRESS} (127.0.0.1 by default).
+name: mapletrust
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mapletrust}
+      POSTGRES_USER: ${POSTGRES_USER:-mapletrust}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make setup}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    shm_size: 128mb
+
+  api:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: mapletrust-api:latest
+    environment: &api-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mapletrust}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mapletrust}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+      CUSTOMER_IDLE_TIMEOUT_MINUTES: ${CUSTOMER_IDLE_TIMEOUT_MINUTES:-15}
+      ADMIN_IDLE_TIMEOUT_MINUTES: ${ADMIN_IDLE_TIMEOUT_MINUTES:-10}
+      SESSION_ABSOLUTE_TIMEOUT_MINUTES: ${SESSION_ABSOLUTE_TIMEOUT_MINUTES:-480}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-10/minute}
+      RATE_LIMIT_API: ${RATE_LIMIT_API:-300/minute}
+      RATE_LIMIT_PUBLIC_FORMS: ${RATE_LIMIT_PUBLIC_FORMS:-5/minute}
+      OBSERVABILITY_PASSWORD: ${OBSERVABILITY_PASSWORD:?run make setup}
+      DEMO_CUSTOMER_PASSWORD: ${DEMO_CUSTOMER_PASSWORD:?run make setup}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?run make setup}
+      SEED_VALUE: ${SEED_VALUE:-20250101}
+      SEED_ANCHOR_DATE: ${SEED_ANCHOR_DATE:-}
+      AUTO_SEED: ${AUTO_SEED:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data, app, obs]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+
+  web:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: mapletrust-web:latest
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      edge:
+        # Chromium force-upgrades the bare hostname "web" to HTTPS; e2e tests use this alias.
+        aliases: [mapletrust-web]
+      app: {}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  observability:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: observability/Dockerfile
+    image: mapletrust-observability:latest
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${OBSERVABILITY_PORT:-3001}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      edge:
+        aliases: [mapletrust-observability]
+      obs: {}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # ---- test-only services (docker compose --profile test ...) ----
+  api-tests:
+    image: mapletrust-api:latest
+    profiles: [test]
+    entrypoint: ["python", "-m", "pytest"]
+    environment:
+      <<: *api-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mapletrust}:${POSTGRES_PASSWORD}@db:5432/mapletrust_test
+      ADMIN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mapletrust}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mapletrust}
+      SEED_ANCHOR_DATE: ""
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  e2e:
+    build:
+      context: tests/e2e
+    image: mapletrust-e2e:latest
+    profiles: [test]
+    environment:
+      BASE_URL: http://mapletrust-web:8080
+      OBS_URL: http://mapletrust-observability:8080
+      OBSERVABILITY_PASSWORD: ${OBSERVABILITY_PASSWORD}
+      DEMO_CUSTOMER_PASSWORD: ${DEMO_CUSTOMER_PASSWORD}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD}
+    networks: [edge]
+    ipc: host
+    security_opt: [no-new-privileges:true]
+
+networks:
+  edge: {}            # published ports only; nginx containers
+  app:
+    internal: true    # web nginx <-> api business port
+  obs:
+    internal: true    # observability nginx <-> api observability port
+  data:
+    internal: true    # api <-> postgres
+
+volumes:
+  db-data:

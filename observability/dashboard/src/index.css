@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Operations-console surfaces */
+  --color-canvas: #070c18;
+  --color-panel: #0d1526;
+  --color-panel-2: #111b30;
+  --color-line: #1e2b45;
+  --color-line-strong: #2b3b5c;
+
+  /* Text inks */
+  --color-ink: #e8eef8;
+  --color-ink-2: #aab6cb;
+  --color-ink-3: #7d8aa3;
+
+  /* Status classes (validated for the dark panel surface) */
+  --color-s2xx: #10b981;
+  --color-s3xx: #0ea5e9;
+  --color-s4xx: #f59e0b;
+  --color-s5xx: #ef4444;
+
+  --color-brand: #10b981;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+  select,
+  input {
+    color-scheme: dark;
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #2b3b5c transparent;
+}

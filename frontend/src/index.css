@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-navy-950: #061631;
+  --color-navy-900: #0b2545;
+  --color-navy-800: #13315c;
+  --color-navy-700: #1d4278;
+  --color-navy-600: #2a5594;
+  --color-navy-500: #3f6db0;
+  --color-navy-100: #dfe7f3;
+  --color-navy-50: #f0f4fa;
+
+  --color-emerald-800: #0a5641;
+  --color-emerald-700: #0c674f;
+  --color-emerald-600: #0f7b5f;
+  --color-emerald-500: #16946f;
+  --color-emerald-100: #d4efe5;
+  --color-emerald-50: #ebf7f2;
+
+  --color-canvas: #f5f7fa;
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; }
+  body { @apply bg-canvas text-slate-800; font-size: 15px; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-navy-600; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
