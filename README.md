@@ -20,6 +20,20 @@ MapleTrust has no deliberately planted weaknesses, simulated findings or predete
 
 For a first exercise, sign in as a customer and transfer funds between two accounts. Check both transaction histories, then find the transfer request on the dashboard. The [REST API reference](docs/API.md) and [security controls](docs/SECURITY.md) explain how the application handles requests and enforces permissions.
 
+## Screenshots
+
+**Public banking portal**
+
+![MapleTrust home page with current rates, banking products and a sign-in link](docs/assets/mapletrust-portal.png)
+
+**Customer overview**
+
+![Customer account balances, monthly spending chart and quick links for transfers and bill payments](docs/assets/mapletrust-customer.png)
+
+**Live observability dashboard**
+
+![Presenter dashboard showing API traffic, response times, HTTP status codes and recent requests](docs/assets/mapletrust-dashboard.png)
+
 ## Quick start
 
 Prerequisites: Docker Engine with the Compose v2 plugin, GNU Make, `openssl` and `curl`.
@@ -112,6 +126,10 @@ docs/             Documentation
 MapleTrust will continue to evolve with new banking capabilities, architectural patterns, security controls, observability features and educational exercises.
 
 Contributions, feedback and suggestions are welcome. Open an issue to propose a workflow or share a teaching idea. For a bug fix, include steps to reproduce the behaviour and a regression test where practical.
+
+## License
+
+MapleTrust Financial is licensed under the [Apache License, Version 2.0](LICENSE).
 
 ## Disclaimer
 
